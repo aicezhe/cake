@@ -1,21 +1,41 @@
 import './style.css'
 import * as store from './state.js'
-import { mountScreen, mountDevStates } from './ui/screen.js'
+import { mountScreen } from './ui/screen.js'
 import { createCandle } from './ui/candle.js'
-import { mountCandleDev } from './ui/candleDev.js'
 
-const screen = mountScreen(document.querySelector('#app'))
+const debug = new URLSearchParams(location.search).get('debug') === '1'
+
+// After a button-only fallback, tapping "relight" returns to the same state.
+let fallbackFrom = null
+
+const screen = mountScreen(document.querySelector('#app'), {
+  // Interim wiring; P5 replaces the TODO lines with the real microphone flow.
+  onTap(state) {
+    if (state === 'intro') {
+      // TODO(P5): startMic() inside this click, then listening.
+      store.setState('listening')
+    } else if (state === 'out') {
+      candle.relight()
+      // TODO(P5): startMic() again unless we are in a fallback state.
+      store.setState(fallbackFrom ?? 'listening')
+    } else if (state === 'denied' || state === 'unsupported') {
+      fallbackFrom = state
+      candle.extinguish()
+      store.setState('out')
+    }
+    // 'listening': ignored (aria-disabled)
+  },
+})
 const candle = createCandle(screen.frame)
-
-// Temporary wiring so the dev state row drives the candle (P5 replaces this with the real flow).
-store.subscribe((next) => (next === 'out' ? candle.extinguish() : candle.relight()))
 
 if (import.meta.env.DEV) {
   console.log('[state] initial:', store.getState())
   store.subscribe((next, prev) => console.log(`[state] ${prev} -> ${next}`))
-  // Dev-only handle for manual checks in the console: __state.setState('listening').
+  // Handles for manual checks in the console.
   window.__state = store
-  mountDevStates()
-  mountCandleDev(candle)
   window.__candle = candle
+}
+
+if (debug) {
+  import('./ui/candleDev.js').then((m) => m.mountCandleDev(candle))
 }

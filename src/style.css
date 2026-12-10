@@ -2,7 +2,7 @@
 :root {
   --bg: #fefefe;
   --frame-w: 390px;
-  --design-h: 700px; /* content is 688px tall (pill bottom); 700 leaves a little air */
+  --design-h: 660px; /* content ends at ~632px (h1 on two lines); keep equal to DESIGN_H in screen.js */
 
   /* photo */
   --photo-size: 460px;
@@ -20,27 +20,16 @@
   /* text block */
   --text-top: 540px; /* photo bottom (460) + 80 */
   --text-gap: 6px;
+  --text-pad-x: 20px;
   --h1-size: 44px;
   --h1-lh: 1.05;
-  --p-size: 15px;
   --p-lh: 1.4;
 
-  /* action pill */
-  --pill-top: 640px;
-  --pill-h: 48px;
-  --pill-pad-x: 24px;
-  --pill-pad-x-out: 28px;
-  --pill-radius: 24px;
-  --pill-gap: 12px;
-  --icon-size: 22px;
+  --status-size: 13px;
 
   /* colors */
   --ink: #2e2a38;
   --ink-soft: #6b6678;
-  --icon-stroke: #4f4a5e;
-  --pill-bg: #ffffff;
-  --pill-border: #dcd2c6;
-  --pill-border-out: #d2c7ba;
 
   /* uniform scale for short screens; set from JS (src/ui/screen.js) */
   --s: 1;
@@ -76,7 +65,7 @@ body {
 }
 
 /* transform does not change layout size, so when scaled down, block page scroll */
-@media (max-height: 699px) {
+@media (max-height: 659px) {
   html,
   body {
     height: 100dvh;
@@ -140,6 +129,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: var(--text-gap);
+  padding: 0 var(--text-pad-x);
   text-align: center;
 }
 
@@ -151,87 +141,44 @@ body {
   font-size: var(--h1-size);
   line-height: var(--h1-lh);
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .text p {
   margin: 0;
   font-weight: 400;
-  font-size: var(--p-size);
+  font-size: var(--status-size);
   line-height: var(--p-lh);
   color: var(--ink-soft);
+  text-wrap: balance;
 }
 
-/* ---- Action pill ---- */
-.action {
+.text p:empty {
+  display: none;
+}
+
+/* ---- Invisible full-frame tap target ---- */
+.tap {
   position: absolute;
-  top: var(--pill-top);
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pill-gap);
-  height: var(--pill-h);
-  padding: 0 var(--pill-pad-x);
-  border: 1px solid var(--pill-border);
-  border-radius: var(--pill-radius);
-  background: var(--pill-bg);
-  color: var(--ink);
-  font-family: 'Inter', system-ui, sans-serif;
-  font-weight: 500;
-  font-size: 15px;
-  line-height: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: transparent; /* not opacity:0, so it stays focusable */
+  font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.pill:focus-visible {
+.tap:focus-visible {
   outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: -6px;
 }
 
-.pill__icon {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  flex: none;
-  fill: none;
-  stroke: var(--icon-stroke);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.frame[data-state='out'] .pill {
-  padding: 0 var(--pill-pad-x-out);
-  border-color: var(--pill-border-out);
-}
-.frame[data-state='out'] .pill__icon {
-  display: none;
-}
-
-/* ---- Dev-only state switcher (remove in P5) ---- */
-.dev-states {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  padding: 4px;
-  font: 11px/1 monospace;
-  z-index: 10;
-}
-.dev-states button {
-  font: inherit;
-  padding: 4px 6px;
-}
-
+/* ---- Dev-only candle panel, shown only with ?debug=1 (remove in P5) ---- */
 .dev-candle {
   position: fixed;
   left: 0;

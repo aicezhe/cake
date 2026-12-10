@@ -32,3 +32,9 @@ A mobile-first web page. A photo of two hands holding a cake with one lit candle
 2. How to run it.
 3. Acceptance checklist, each item pass / fail / not testable here.
 4. Open questions or risks (max 3).
+
+## Overrides (from the "copy and controls" change; they win over P2 and P5 where they conflict)
+- The only visible text is the constant h1 "my fav boy, wish i were here". No subtitle, no pill, no icon, no visible buttons, no dev state switcher.
+- One invisible full-frame `<button class="tap">` is the user gesture (aria-label by state: "Дунуть на свечу" in intro/listening, "Зажечь свечу снова" in out, "Задуть свечу" in denied/unsupported). Keyboard focus ring only via :focus-visible.
+- Tap: intro starts the mic (P5 flow); listening ignores; out relights and restarts the mic; denied/unsupported tap extinguishes without the mic, and a tap in out returns to the same denied/unsupported state.
+- denied/unsupported show a small plain-text status under the h1 (Inter 400, 13px, #6B6678), not a control.
