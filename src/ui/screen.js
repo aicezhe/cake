@@ -119,13 +119,26 @@ export function mountScreen(root, { onTap, inApp = false } = {}) {
   // Mobile: never above 1. Desktop: fills the window (min of the two ratios).
   const desktopMq = window.matchMedia('(min-width: 700px)')
   let scaleListener = null
+  const PHOTO_DESIGN = 460 // photo width in design px (design)
+  const PHOTO_MAX = 506 // widest we allow, 1.1x, so the hands stay above the headline (our choice)
+  const PHOTO_BLEED = 2 // extra design px past each screen edge, hides rounding (our choice)
   function updateScale() {
+    const root = document.documentElement.style
     const w = cssNum(frame, '--frame-w')
     const h = cssNum(frame, '--frame-h')
-    const k = cssNum(frame, '--k')
     let s = Math.min(window.innerWidth / w, window.innerHeight / h)
-    if (!desktopMq.matches) s = Math.min(1, s)
-    document.documentElement.style.setProperty('--s', String(s))
+    if (!desktopMq.matches) {
+      s = Math.min(1, s)
+      // Short viewports shrink the frame; widen the photo so the sleeves still reach both screen edges.
+      const photoW = Math.min(PHOTO_MAX, Math.max(PHOTO_DESIGN, window.innerWidth / s + 2 * PHOTO_BLEED))
+      root.setProperty('--k', String(photoW / PHOTO_DESIGN))
+      root.setProperty('--photo-left', `${(w - photoW) / 2}px`)
+    } else {
+      root.removeProperty('--k')
+      root.removeProperty('--photo-left')
+    }
+    const k = cssNum(frame, '--k') // read only after the properties above are set
+    root.setProperty('--s', String(s))
     scaleListener?.(s * k)
   }
   updateScale()
