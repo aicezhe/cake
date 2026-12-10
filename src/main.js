@@ -3,7 +3,8 @@ import * as store from './state.js'
 import { mountScreen } from './ui/screen.js'
 import { createCandle } from './ui/candle.js'
 
-const debug = new URLSearchParams(location.search).get('debug') === '1'
+const params = new URLSearchParams(location.search)
+const debug = params.get('debug') === '1'
 
 // After a button-only fallback, tapping "relight" returns to the same state.
 let fallbackFrom = null
@@ -26,7 +27,8 @@ const screen = mountScreen(document.querySelector('#app'), {
     // 'listening': ignored (aria-disabled)
   },
 })
-const candle = createCandle(screen.frame)
+// ?flame=photo keeps the old photographed flame; default is the live canvas flame
+const candle = createCandle(screen.frame, { flame: params.get('flame') === 'photo' ? 'photo' : 'live' })
 
 if (import.meta.env.DEV) {
   console.log('[state] initial:', store.getState())

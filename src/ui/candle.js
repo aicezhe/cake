@@ -1,13 +1,18 @@
-// Candle: flame flicker, ember, smoke. No audio here; callers push strength 0..1.
+// Candle: flame, ember, smoke. No audio here; callers push strength 0..1.
+// Two flame modes: 'live' (default, procedural canvas flame, src/ui/flame.js) and
+// 'photo' (the original cake-lit.jpg fading in and out, kept as a fallback: ?flame=photo).
 //
 // Layers inside the frame (bottom to top):
 //   .photo--out  cake without flame, always visible
-//   .photo--lit  cake with flame; its opacity is the "flame brightness"
+//   .photo--lit  photo mode only: cake with flame; its opacity is the "flame brightness"
+//   .flame       live mode only: canvas with the procedural flame
 //   .ember       small glowing dot at the wick tip
 //   .smoke       canvas for smoke particles
 //   .wisp        static SVG smoke, used only with prefers-reduced-motion
 
-// ---- Flicker (visual choices, ours) ----
+import { FLAME, createFlame } from './flame.js'
+
+// ---- Photo-mode flicker (visual choices, ours) ----
 const FLICKER_BASE = 0.04 // opacity dip at strength 0: barely visible
 const FLICKER_GAIN = 0.22 // extra dip at strength 1 (total up to 0.26)
 const EMA_ALPHA = 0.25 // per-frame smoothing of the blow strength
@@ -17,6 +22,8 @@ const EXTINGUISH_MS = 250
 const RELIGHT_MS = 450
 const EMBER_MS = 1200
 const WISP_MS = 1000
+const COOL_FROM = 0.45 // flame turns blue only after it has shrunk by this fraction (by eye)
+const OVERSHOOT = 1.4 // easeOutBack strength for the live flame growing back (short overshoot, by eye)
 
 // ---- Ember ----
 const EMBER_ALPHA = 1 // full brightness at the moment of extinguishing
@@ -49,6 +56,7 @@ function noise(t) {
 const easeOut = (u) => 1 - (1 - u) * (1 - u)
 const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - ((-2 * u + 2) * (-2 * u + 2)) / 2)
 const linear = (u) => u
+const easeOutBack = (u) => 1 + (OVERSHOOT + 1) * (u - 1) ** 3 + OVERSHOOT * (u - 1) ** 2
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x)
 
 // Tiny tween record, reused (no allocation per frame).
@@ -85,8 +93,22 @@ function makeSprite() {
   return c
 }
 
-export function createCandle(frameEl) {
+export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
+  const live = flameMode !== 'photo'
   const litEl = frameEl.querySelector('.photo--lit')
+
+  let flameCanvas = null
+  let flameR = null
+  if (live) {
+    litEl.style.opacity = '0' // the photo flame is replaced by the canvas flame
+    flameCanvas = document.createElement('canvas')
+    flameCanvas.className = 'flame'
+    flameCanvas.setAttribute('aria-hidden', 'true')
+    flameCanvas.style.left = `calc(var(--tip-x) - ${FLAME.W / 2}px)`
+    flameCanvas.style.top = `calc(var(--tip-y) + ${FLAME.BASE_DY - (FLAME.H - FLAME.BELOW)}px)`
+    flameR = createFlame(flameCanvas)
+    frameEl.append(flameCanvas)
+  }
 
   const ember = document.createElement('div')
   ember.className = 'ember'
@@ -126,6 +148,10 @@ export function createCandle(frameEl) {
   let smokeStart = 0
   let spawnAcc = 0
   let alive = 0
+  let phase = 0 // flame flicker clock in seconds; runs faster with strength, never jumps
+  const fp = { s: 0, phase: 0, k: 1, cool: 0, alpha: 1, still: false } // flame draw params
+  let dirty = true // something changed that needs one more drawn frame (initial draw, reduced-motion toggle)
+  let pendingSmoke = false // live mode: ember and smoke start when the flame has shrunk away
 
   // particle pool, allocated once
   const pool = Array.from({ length: SMOKE_MAX }, () => ({ on: false, x: 0, y: 0, phase: 0, age: 0, life: 1, rise: 0 }))
@@ -155,13 +181,14 @@ export function createCandle(frameEl) {
     wispTw.v = 0
     wisp.style.opacity = '0'
     spawning = false
+    pendingSmoke = false
     for (let i = 0; i < SMOKE_MAX; i++) pool[i].on = false
     alive = 0
     ctx.clearRect(0, 0, SMOKE_W, SMOKE_H)
   }
 
   function needsFrame() {
-    return litTw.on || emberTw.on || wispTw.on || spawning || alive > 0 || (lit && !reducedMq.matches)
+    return dirty || litTw.on || emberTw.on || wispTw.on || spawning || alive > 0 || (lit && !reducedMq.matches)
   }
 
   function ensureLoop() {
@@ -172,16 +199,40 @@ export function createCandle(frameEl) {
 
   function tick(now) {
     raf = 0
+    dirty = false
     const dt = last ? Math.min((now - last) / 1000, MAX_DT) : 1 / 60
     last = now
     const t = now / 1000
 
     smooth += EMA_ALPHA * (raw - smooth)
 
-    // flame brightness
+    const reduced = reducedMq.matches
     const base = stepTween(litTw, now)
-    const f = lit && !reducedMq.matches ? 1 - (FLICKER_BASE + FLICKER_GAIN * smooth) * noise(t) : 1
-    litEl.style.opacity = String(base * f)
+    if (live) {
+      // litTw.v is the flame size k: 1 = rest, 0 = gone, a little above 1 while relighting
+      phase += dt * (1 + (reduced ? 0 : FLAME.SPEED_GAIN * smooth))
+      // one params object reused every frame (no allocation)
+      fp.s = reduced ? 0 : smooth
+      fp.phase = phase
+      fp.k = reduced ? 1 : base
+      // blue-ish tip only once the flame has mostly shrunk away
+      fp.cool = lit || reduced ? 0 : Math.max(0, Math.min(1, (1 - base - COOL_FROM) / (1 - COOL_FROM)))
+      fp.alpha = reduced ? Math.min(1, base) : lit ? 1 : Math.min(1, base * 4) // reduced: plain cross-fade
+      fp.still = reduced
+      flameR.draw(fp)
+      if (pendingSmoke && !litTw.on) {
+        pendingSmoke = false
+        startTween(emberTw, EMBER_ALPHA, 0, EMBER_MS, easeOut)
+        ember.style.opacity = String(EMBER_ALPHA)
+        spawning = true
+        smokeStart = now
+        spawnAcc = 0
+      }
+    } else {
+      // photo mode: brightness of the photographed flame
+      const f = lit && !reduced ? 1 - (FLICKER_BASE + FLICKER_GAIN * smooth) * noise(t) : 1
+      litEl.style.opacity = String(base * f)
+    }
 
     // ember and static wisp
     if (emberTw.on) {
@@ -243,7 +294,12 @@ export function createCandle(frameEl) {
     }
   }
   document.addEventListener('visibilitychange', onVisibility)
-  reducedMq.addEventListener('change', ensureLoop)
+  const onReducedChange = () => {
+    dirty = true
+    ensureLoop()
+  }
+  reducedMq.addEventListener('change', onReducedChange)
+  ensureLoop() // draw the first frame (also needed when reduced motion keeps the loop idle)
 
   return {
     setBlow(strength) {
@@ -257,6 +313,8 @@ export function createCandle(frameEl) {
       if (reducedMq.matches) {
         startTween(wispTw, WISP_ALPHA, 0, WISP_MS, linear)
         wisp.style.opacity = String(WISP_ALPHA)
+      } else if (live) {
+        pendingSmoke = true // ember and smoke start when the flame is gone (see tick)
       } else {
         startTween(emberTw, EMBER_ALPHA, 0, EMBER_MS, easeOut)
         ember.style.opacity = String(EMBER_ALPHA)
@@ -270,17 +328,19 @@ export function createCandle(frameEl) {
       if (lit) return
       lit = true
       clearEffects()
-      startTween(litTw, litTw.v, 1, RELIGHT_MS, easeInOut)
+      // live flame grows from the wick with a short overshoot; reduced motion just fades in
+      startTween(litTw, litTw.v, 1, RELIGHT_MS, live && !reducedMq.matches ? easeOutBack : easeInOut)
       ensureLoop()
     },
     destroy() {
       if (raf) cancelAnimationFrame(raf)
       raf = 0
       document.removeEventListener('visibilitychange', onVisibility)
-      reducedMq.removeEventListener('change', ensureLoop)
+      reducedMq.removeEventListener('change', onReducedChange)
       ember.remove()
       canvas.remove()
       wisp.remove()
+      if (flameCanvas) flameCanvas.remove()
       litEl.style.opacity = ''
     },
   }

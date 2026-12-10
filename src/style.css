@@ -10,8 +10,8 @@
   --photo-top: 0px;
 
   /* wick tip inside the frame (used by the candle) */
-  --tip-x: 197px;
-  --tip-y: 131px;
+  --tip-x: 194.5px; /* measured: wick top x=458..461 at 920px -> 194..195.5 (see docs/FLAME.md) */
+  --tip-y: 134px; /* measured: wick top y=267..269 at 920px -> 133.5..134.5 */
   --ember-size: 3.4px;
   --ember-color: #e2692f;
   --smoke-w: 160px;
@@ -95,6 +95,12 @@ body {
   border-radius: 50%;
   background: var(--ember-color);
   opacity: 0;
+  pointer-events: none;
+}
+
+/* live flame canvas; size and position are set from src/ui/flame.js and --tip-x/--tip-y */
+.flame {
+  position: absolute;
   pointer-events: none;
 }
 
