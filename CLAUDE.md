@@ -38,3 +38,4 @@ A mobile-first web page. A photo of two hands holding a cake with one lit candle
 - One invisible full-frame `<button class="tap">` is the user gesture (aria-label by state: "Дунуть на свечу" in intro/listening, "Зажечь свечу снова" in out, "Задуть свечу" in denied/unsupported). Keyboard focus ring only via :focus-visible.
 - Tap: intro starts the mic (P5 flow); listening ignores; out relights and restarts the mic; denied/unsupported tap extinguishes without the mic, and a tap in out returns to the same denied/unsupported state.
 - denied/unsupported show a small plain-text status under the h1 (Inter 400, 13px, #6B6678), not a control.
+- Detector override: src/audio/blowDetector.js is implemented by Claude (Anna chose not to write it). Rule 5 still applies to any other file that says "ANNA WRITES THIS".

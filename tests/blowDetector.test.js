@@ -114,3 +114,65 @@ describe('blowDetector', () => {
     expect(r.det.push({ t, ...QUIET }).state).toBe('calibrating')
   })
 })
+
+// ---- Robustness (added with the real detector) ----
+describe('blowDetector robustness', () => {
+  it('cough: 150 ms blow-like, 300 ms quiet, x5 -> never blown', () => {
+    const r = rig()
+    r.calibrate()
+    for (let i = 0; i < 5; i++) {
+      r.feed(BLOW, 150)
+      r.feed(QUIET, 300)
+    }
+    expect(r.states.has('blown')).toBe(false)
+  })
+
+  it('slow drift: quiet noise rising 3x over 20 s after calibration -> never blown', () => {
+    const r = rig()
+    r.calibrate()
+    // worst case spectrum: the noise looks like breath (low-heavy, flat), only its level is low
+    const steps = Math.round(20000 / DT)
+    for (let i = 0; i < steps; i++) {
+      const level = 1 + (2 * i) / steps // 1x -> 3x
+      r.feed(frame(BASE * level, 0.7, 0.45), DT)
+    }
+    expect(r.states.has('blown')).toBe(false)
+  })
+
+  it('a blow starting during calibration (37% of the window): median ignores it, blow is still detected', () => {
+    const r = rig()
+    r.feed(QUIET, 500) // 500 of 800 ms calibration
+    let res = r.feed(BLOW, 1500) // blow starts inside calibration and goes on
+    expect(res.baselineRms).toBeGreaterThan(BASE * 0.9)
+    expect(res.baselineRms).toBeLessThan(BASE * 1.1)
+    expect(r.states.has('blown')).toBe(true)
+  })
+
+  it('dt is clamped: a 5 s frame gap counts as DT_MAX_MS, not 5000 ms', () => {
+    const r = rig()
+    r.calibrate()
+    const t = r.now()
+    r.det.push({ t: t + DT, ...BLOW }) // +DT
+    const after = r.det.push({ t: t + 5000, ...BLOW }) // +DT_MAX_MS, not +5000
+    // DT + DT_MAX_MS = 116.7 ms is below T_BLOWING (120): still idle. Without the clamp it would be 'blown'.
+    expect(DT + CFG.DT_MAX_MS).toBeLessThan(CFG.T_BLOWING)
+    expect(after.state).toBe('idle')
+  })
+
+  it('returns one reused result object', () => {
+    const r = rig()
+    const a = r.det.push({ t: 0, ...QUIET })
+    const b = r.det.push({ t: DT, ...QUIET })
+    expect(a).toBe(b)
+  })
+
+  it('strength is raw 0..1: 0 for quiet, 1 at K_FULL and above', () => {
+    const r = rig()
+    r.calibrate()
+    expect(r.feed(QUIET, 100).strength).toBe(0)
+    expect(r.feed(frame(BASE * CFG.K_FULL * 2, 0.7, 0.45), DT).strength).toBe(1)
+    const mid = rig()
+    mid.calibrate()
+    expect(mid.feed(frame(BASE * ((CFG.K_ON + CFG.K_FULL) / 2), 0.7, 0.45), DT).strength).toBeCloseTo(0.5, 2)
+  })
+})

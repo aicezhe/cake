@@ -27,6 +27,15 @@ export const CFG = {
   // Minimum spectral flatness (noise-like, not tonal). ASSUMPTION.
   FLAT_MIN: 0.3,
 
+  // Max rms samples kept during calibration (buffer is allocated once at creation).
+  // 1024 covers 800 ms even at 1000 fps. Our choice.
+  CALIB_MAX_SAMPLES: 1024,
+  // Longest frame gap (ms) the hold timer will count, so a tab pause does not jump it. Our choice.
+  DT_MAX_MS: 100,
+  // The hold timer drains this many times faster than it fills when a frame is not blow-like.
+  // 2 comes from the brief (hint 3); it makes a short dropout cost twice its length. ASSUMPTION.
+  BLOW_DECAY: 2,
+
   // Hold timer thresholds in ms of accumulated blow-like time. ASSUMPTIONS.
   T_BLOWING: 120, // enter 'blowing'
   T_OUT: 350, // enter 'blown' (candle goes out)

@@ -24,3 +24,5 @@ Every external fact used in the project, with its URL.
 | White noise periodogram power is exponentially distributed, so E[GM/AM] = exp(-gamma) ~ 0.56 (derived by us; matches the "about 0.5 to 0.6" in the brief) | n/a | 2026-12-10 (derived, test in tests/features.test.js) |
 | Playwright fake microphone hangs in this Chromium unless `--disable-features=AudioServiceOutOfProcess` is passed | n/a | 2026-12-10 (empirical, this machine, Chromium 1255 build) |
 | Thresholds in src/audio/config.js (K_ON, K_FULL, bands, T_*, LOW_MIN, FLAT_MIN, CALIB_MS, RMS_FLOOR): initial guesses | n/a | 2026-12-10 (assumption, to be tuned on a phone) |
+| Median is robust to outliers up to 50% of the samples (blow at 37% of the calibration window is ignored; at 50% or more the baseline is inflated: measured in tests/experiment, see report) | https://en.wikipedia.org/wiki/Median#Robustness | 2026-12-10 (general statistics; measurements ours) |
+| Detector thresholds and BLOW_DECAY / DT_MAX_MS / CALIB_MAX_SAMPLES: our choice, untested on a phone | n/a | 2026-12-10 (assumption) |
