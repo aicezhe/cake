@@ -31,3 +31,6 @@ Every external fact used in the project, with its URL.
 | Playwright fake clock (`page.clock.install`, `runFor`) for deterministic frames in the contact sheet | https://playwright.dev/docs/clock | 2026-12-10 (from memory, page not re-fetched) |
 | Calling Canvas 2D methods with non-integer numbers allocates (about 4 bytes per number in this Chromium; 300 lineTo with fractions = 1975 B/frame, with integers = 0): empirical | n/a | 2026-12-10 (empirical, measured with the V8 sampling heap profiler via CDP) |
 | Flame geometry and colours: measured from cake-lit.jpg vs cake-out.jpg, see docs/FLAME.md; motion numbers chosen by eye | n/a | 2026-12-10 (measured / our choice) |
+| Playwright headless Chromium with the fake device and no microphone permission answers `NotSupportedError`, not `NotAllowedError`; denied is therefore simulated by stubbing getUserMedia in tests/e2e/e2e.mjs | empirical (Chromium bundled with Playwright 1.65.2) | 2026-12-10 |
+| FLAT_MIN lowered 0.3 -> 0.02: synthetic tone flatness ~0.00, noise low-passed at 500 Hz ~0.04 (measured with ?debug=1 in Chromium); real breath/voice not measured | empirical, synthetic signals only | 2026-12-10 |
+| In-app browser detection by user-agent substrings (Telegram, Instagram, FBAN/FBAV, Line/, MicroMessenger) | my assumption (heuristic) | 2026-12-10 |

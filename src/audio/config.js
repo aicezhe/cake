@@ -25,7 +25,11 @@ export const CFG = {
   // Minimum share of energy in LOW_BAND to count as blow. ASSUMPTION.
   LOW_MIN: 0.5,
   // Minimum spectral flatness (noise-like, not tonal). ASSUMPTION.
-  FLAT_MIN: 0.3,
+  // Was 0.3. Measured in Chrome on synthetic WAVs (tests/e2e/make-wavs.mjs): a 220 Hz
+  // harmonic tone gives ~0.00, noise low-passed at 500 Hz gives ~0.04, so 0.3 could never
+  // pass a coloured, low-heavy spectrum like breath. 0.02 separates these two synthetic
+  // signals only; real breath and real voice are NOT measured. Tune on a phone (?debug=1).
+  FLAT_MIN: 0.02,
 
   // Max rms samples kept during calibration (buffer is allocated once at creation).
   // 1024 covers 800 ms even at 1000 fps. Our choice.

@@ -28,6 +28,7 @@ const MARKUP = `
     <p class="status"></p>
   </div>
   <button class="tap" type="button"></button>
+  <p class="sr-only" role="status" aria-live="polite"></p>
 </main>`
 
 // Design content ends at about 632px (h1 on two lines). 660 leaves some air.
@@ -39,16 +40,19 @@ function updateScale() {
 }
 
 // onTap(state) is called for every tap on the invisible button.
-export function mountScreen(root, { onTap } = {}) {
+// hint: optional extra sentence appended to the denied / unsupported status.
+export function mountScreen(root, { onTap, hint = '' } = {}) {
   root.innerHTML = MARKUP
   const frame = root.querySelector('.frame')
   const status = frame.querySelector('.status')
   const tap = frame.querySelector('.tap')
+  const live = frame.querySelector('.sr-only')
   frame.querySelector('h1').textContent = TITLE
 
   function render(state) {
     frame.dataset.state = state
-    status.textContent = STATUS[state] ?? ''
+    const base = STATUS[state]
+    status.textContent = base ? (hint ? `${base} ${hint}` : base) : ''
     tap.setAttribute('aria-label', LABEL[state])
     if (state === 'listening') tap.setAttribute('aria-disabled', 'true')
     else tap.removeAttribute('aria-disabled')
@@ -65,6 +69,16 @@ export function mountScreen(root, { onTap } = {}) {
   return {
     frame,
     tap,
+    // Screen-reader announcement. Cleared first so a repeated message is read again.
+    announce(text) {
+      live.textContent = ''
+      requestAnimationFrame(() => {
+        live.textContent = text
+      })
+    },
+    focusTap() {
+      tap.focus({ preventScroll: true })
+    },
     destroy() {
       unsubscribe()
       tap.removeEventListener('click', onClick)
