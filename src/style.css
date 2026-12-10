@@ -1,0 +1,6 @@
+/* Base styles. Real layout arrives in P2. */
+html,
+body {
+  margin: 0;
+  background: #fefefe;
+}
