@@ -1,6 +1,207 @@
-/* Base styles. Real layout arrives in P2. */
+/* ---- Design tokens. All numbers of the 390x844 design frame live here. ---- */
+:root {
+  --bg: #fefefe;
+  --frame-w: 390px;
+  --design-h: 700px; /* content is 688px tall (pill bottom); 700 leaves a little air */
+
+  /* photo */
+  --photo-size: 460px;
+  --photo-left: -35px;
+  --photo-top: 0px;
+
+  /* wick tip inside the frame (used by the candle in P3) */
+  --tip-x: 197px;
+  --tip-y: 131px;
+
+  /* text block */
+  --text-top: 540px; /* photo bottom (460) + 80 */
+  --text-gap: 6px;
+  --h1-size: 44px;
+  --h1-lh: 1.05;
+  --p-size: 15px;
+  --p-lh: 1.4;
+
+  /* action pill */
+  --pill-top: 640px;
+  --pill-h: 48px;
+  --pill-pad-x: 24px;
+  --pill-pad-x-out: 28px;
+  --pill-radius: 24px;
+  --pill-gap: 12px;
+  --icon-size: 22px;
+
+  /* colors */
+  --ink: #2e2a38;
+  --ink-soft: #6b6678;
+  --icon-stroke: #4f4a5e;
+  --pill-bg: #ffffff;
+  --pill-border: #dcd2c6;
+  --pill-border-out: #d2c7ba;
+
+  /* uniform scale for short screens; set from JS (src/ui/screen.js) */
+  --s: 1;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html,
 body {
   margin: 0;
-  background: #fefefe;
+  background: var(--bg);
+}
+
+body {
+  overflow-x: hidden;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* ---- Frame ---- */
+.frame {
+  position: relative;
+  width: var(--frame-w);
+  margin: 0 auto;
+  overflow: hidden;
+  min-height: max(100dvh, var(--design-h));
+  background: var(--bg);
+  transform: scale(var(--s));
+  transform-origin: top center;
+}
+
+/* transform does not change layout size, so when scaled down, block page scroll */
+@media (max-height: 699px) {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* ---- Photo ---- */
+.photo {
+  position: absolute;
+  left: var(--photo-left);
+  top: var(--photo-top);
+  width: var(--photo-size);
+  height: var(--photo-size);
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.photo--out {
+  opacity: 0;
+}
+
+/* P2: switch the visible photo by state. P3 replaces this with animation. */
+.frame[data-state='out'] .photo--out {
+  opacity: 1;
+}
+.frame[data-state='out'] .photo--lit {
+  opacity: 0;
+}
+
+/* ---- Text ---- */
+.text {
+  position: absolute;
+  top: var(--text-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--text-gap);
+  text-align: center;
+}
+
+.text h1 {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--h1-size);
+  line-height: var(--h1-lh);
+  color: var(--ink);
+}
+
+.text p {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--p-size);
+  line-height: var(--p-lh);
+  color: var(--ink-soft);
+}
+
+/* ---- Action pill ---- */
+.action {
+  position: absolute;
+  top: var(--pill-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pill-gap);
+  height: var(--pill-h);
+  padding: 0 var(--pill-pad-x);
+  border: 1px solid var(--pill-border);
+  border-radius: var(--pill-radius);
+  background: var(--pill-bg);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.pill__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+  fill: none;
+  stroke: var(--icon-stroke);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.frame[data-state='out'] .pill {
+  padding: 0 var(--pill-pad-x-out);
+  border-color: var(--pill-border-out);
+}
+.frame[data-state='out'] .pill__icon {
+  display: none;
+}
+
+/* ---- Dev-only state switcher (remove in P5) ---- */
+.dev-states {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  font: 11px/1 monospace;
+  z-index: 10;
+}
+.dev-states button {
+  font: inherit;
+  padding: 4px 6px;
 }
