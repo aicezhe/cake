@@ -9,9 +9,13 @@
   --photo-left: -35px;
   --photo-top: 0px;
 
-  /* wick tip inside the frame (used by the candle in P3) */
+  /* wick tip inside the frame (used by the candle) */
   --tip-x: 197px;
   --tip-y: 131px;
+  --ember-size: 3.4px;
+  --ember-color: #e2692f;
+  --smoke-w: 160px;
+  --smoke-h: 200px;
 
   /* text block */
   --text-top: 540px; /* photo bottom (460) + 80 */
@@ -92,16 +96,38 @@ body {
   -webkit-user-drag: none;
 }
 
-.photo--out {
+/* ---- Candle layers (created by src/ui/candle.js) ---- */
+.ember {
+  position: absolute;
+  left: calc(var(--tip-x) - var(--ember-size) / 2);
+  top: calc(var(--tip-y) - var(--ember-size) / 2);
+  width: var(--ember-size);
+  height: var(--ember-size);
+  border-radius: 50%;
+  background: var(--ember-color);
   opacity: 0;
+  pointer-events: none;
 }
 
-/* P2: switch the visible photo by state. P3 replaces this with animation. */
-.frame[data-state='out'] .photo--out {
-  opacity: 1;
+/* canvas 160x200, bottom-center anchored at the wick tip */
+.smoke {
+  position: absolute;
+  left: calc(var(--tip-x) - var(--smoke-w) / 2);
+  top: calc(var(--tip-y) - var(--smoke-h));
+  width: var(--smoke-w);
+  height: var(--smoke-h);
+  pointer-events: none;
 }
-.frame[data-state='out'] .photo--lit {
+
+/* reduced-motion wisp: 40x90, bottom-center at the tip */
+.wisp {
+  position: absolute;
+  left: calc(var(--tip-x) - 20px);
+  top: calc(var(--tip-y) - 90px);
+  width: 40px;
+  height: 90px;
   opacity: 0;
+  pointer-events: none;
 }
 
 /* ---- Text ---- */
@@ -204,4 +230,19 @@ body {
 .dev-states button {
   font: inherit;
   padding: 4px 6px;
+}
+
+.dev-candle {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  font: 11px/1 monospace;
+  z-index: 10;
 }
