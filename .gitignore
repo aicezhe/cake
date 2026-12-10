@@ -1,3 +1,13 @@
 node_modules
 dist
 .DS_Store
+.env
+.env.*
+*.csv
+*.log
+*.pem
+*.key
+.vscode/
+.idea/
+Thumbs.db
+.claude/settings.local.json
