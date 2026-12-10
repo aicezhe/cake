@@ -14,3 +14,13 @@ Every external fact used in the project, with its URL.
 | Canvas HiDPI: scale backing store by `devicePixelRatio`, set CSS size separately | https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio | 2026-12-10 (from memory, page not re-fetched) |
 | Layout Shift (CLS) measured with `PerformanceObserver` type `layout-shift` | https://web.dev/articles/cls | 2026-12-10 (from memory, page not re-fetched) |
 | Flicker noise from 3 sines, smoke numbers, EMA alpha 0.25: visual choices, no source (our choice) | n/a | 2026-12-10 |
+| `getFloatFrequencyData` returns dB per bin and `-Infinity` for silent bins; `frequencyBinCount = fftSize / 2` | https://webaudio.github.io/web-audio-api/#AnalyserNode | 2026-12-10 (from memory, page not re-fetched) |
+| `fftSize` is a power of two 32..32768; `smoothingTimeConstant` 0 disables the analyser's own smoothing | https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode/fftSize | 2026-12-10 (from memory, page not re-fetched) |
+| `getUserMedia` audio constraints `echoCancellation`, `noiseSuppression`, `autoGainControl`, `channelCount`; browsers may ignore them, read back with `track.getSettings()` | https://developer.mozilla.org/en-US/docs/Web/API/MediaTrackConstraints | 2026-12-10 (from memory, page not re-fetched) |
+| `getUserMedia` errors: `NotAllowedError` (permission denied), `NotFoundError` (no device), `NotReadableError` (device busy) | https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#exceptions | 2026-12-10 (from memory, page not re-fetched) |
+| AudioContext autoplay policy: create or resume it inside a user gesture | https://developer.chrome.com/blog/autoplay | 2026-12-10 (from memory, page not re-fetched) |
+| `getUserMedia` needs a secure context (HTTPS or localhost) | https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#security | 2026-12-10 (from memory, page not re-fetched) |
+| Spectral flatness = geometric mean / arithmetic mean of the power spectrum | https://en.wikipedia.org/wiki/Spectral_flatness | 2026-12-10 (from memory, page not re-fetched) |
+| White noise periodogram power is exponentially distributed, so E[GM/AM] = exp(-gamma) ~ 0.56 (derived by us; matches the "about 0.5 to 0.6" in the brief) | n/a | 2026-12-10 (derived, test in tests/features.test.js) |
+| Playwright fake microphone hangs in this Chromium unless `--disable-features=AudioServiceOutOfProcess` is passed | n/a | 2026-12-10 (empirical, this machine, Chromium 1255 build) |
+| Thresholds in src/audio/config.js (K_ON, K_FULL, bands, T_*, LOW_MIN, FLAT_MIN, CALIB_MS, RMS_FLOOR): initial guesses | n/a | 2026-12-10 (assumption, to be tuned on a phone) |

@@ -38,4 +38,9 @@ if (import.meta.env.DEV) {
 
 if (debug) {
   import('./ui/candleDev.js').then((m) => m.mountCandleDev(candle))
+  // Standalone mic + detector runner with live panel (P5 will feed it from the real flow).
+  import('./audio/debug.js').then((m) => {
+    const d = m.mountDebug({ standalone: true })
+    if (import.meta.env.DEV) window.__debug = d
+  })
 }
