@@ -93,9 +93,32 @@ function makeSprite() {
   return c
 }
 
-export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
+// Sparkles (CSS animation, see style.css): number of dots. From the design.
+const SPARKLE_COUNT = 8
+const GLOW_BLOW_DIM = 0.5 // glow opacity is multiplied by (1 - 0.5 * strength); from the design
+
+// frameEl: the scaled frame (photos live there). stageEl: 460x460 box in photo space that carries the
+// flame, ember, smoke and sparkles, so they follow the photo scale on desktop.
+export function createCandle(frameEl, { flame: flameMode = 'live', stage: stageEl = frameEl } = {}) {
   const live = flameMode !== 'photo'
   const litEl = frameEl.querySelector('.photo--lit')
+
+  // Warm light under the photos (the photos use mix-blend-mode: multiply, so it shows through them).
+  const glow = document.createElement('div')
+  glow.className = 'glow'
+  glow.setAttribute('aria-hidden', 'true')
+  const halo = document.createElement('div')
+  halo.className = 'glow-out'
+  halo.setAttribute('aria-hidden', 'true')
+  frameEl.querySelector('.photo--out').before(glow, halo)
+
+  for (let i = 0; i < SPARKLE_COUNT; i++) {
+    const sp = document.createElement('i')
+    sp.className = 'spark'
+    sp.setAttribute('aria-hidden', 'true')
+    stageEl.append(sp)
+  }
+  stageEl.dataset.lit = 'true'
 
   let flameCanvas = null
   let flameR = null
@@ -107,7 +130,7 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
     flameCanvas.style.left = `calc(var(--tip-x) - ${FLAME.W / 2}px)`
     flameCanvas.style.top = `calc(var(--tip-y) + ${FLAME.BASE_DY - (FLAME.H - FLAME.BELOW)}px)`
     flameR = createFlame(flameCanvas)
-    frameEl.append(flameCanvas)
+    stageEl.append(flameCanvas)
   }
 
   const ember = document.createElement('div')
@@ -117,11 +140,18 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
   const canvas = document.createElement('canvas')
   canvas.className = 'smoke'
   canvas.setAttribute('aria-hidden', 'true')
-  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP)
-  canvas.width = SMOKE_W * dpr
-  canvas.height = SMOKE_H * dpr
   const ctx = canvas.getContext('2d')
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  // Backing-store size of the smoke and flame canvases. `scale` = on-screen size of one design px
+  // (frame scale times photo scale). Called on every layout change.
+  function setRenderScale(scale) {
+    const dpr = Math.min((window.devicePixelRatio || 1) * scale, DPR_CAP)
+    canvas.width = Math.round(SMOKE_W * dpr)
+    canvas.height = Math.round(SMOKE_H * dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    flameR?.setDpr(dpr)
+    dirty = true
+    ensureLoop()
+  }
   const sprite = makeSprite()
 
   const wisp = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -131,7 +161,7 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
   wisp.innerHTML =
     '<path d="M20 90C6 72 34 56 18 36S30 10 22 0" fill="none" stroke="rgb(143,133,124)" stroke-width="2.4" stroke-linecap="round"/>'
 
-  frameEl.append(ember, canvas, wisp)
+  stageEl.append(ember, canvas, wisp)
 
   const reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -208,6 +238,11 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
 
     const reduced = reducedMq.matches
     const base = stepTween(litTw, now)
+    // Warm light follows the flame: full when lit, dimmed up to half while blowing, fades with the flame.
+    // `base` can overshoot 1 while relighting, so clamp. Reduced motion ignores the blow strength.
+    const lvl = base < 0 ? 0 : base > 1 ? 1 : base
+    glow.style.opacity = (lvl * (1 - (reduced ? 0 : GLOW_BLOW_DIM * smooth))).toFixed(3)
+    halo.style.opacity = (1 - lvl).toFixed(3)
     if (live) {
       // litTw.v is the flame size k: 1 = rest, 0 = gone, a little above 1 while relighting
       phase += dt * (1 + (reduced ? 0 : FLAME.SPEED_GAIN * smooth))
@@ -286,6 +321,7 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
   }
 
   function onVisibility() {
+    stageEl.dataset.hidden = document.hidden ? 'true' : 'false' // pauses the CSS sparkles
     if (document.hidden) {
       if (raf) cancelAnimationFrame(raf)
       raf = 0
@@ -302,6 +338,11 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
   ensureLoop() // draw the first frame (also needed when reduced motion keeps the loop idle)
 
   return {
+    setRenderScale,
+    // Slow golden dust in the finale (sparkles while the candle is out). CSS does the animation.
+    setDust(on) {
+      stageEl.dataset.dust = on ? 'on' : 'off'
+    },
     setBlow(strength) {
       raw = clamp01(Number(strength) || 0)
       ensureLoop()
@@ -309,6 +350,7 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
     extinguish() {
       if (!lit) return
       lit = false
+      stageEl.dataset.lit = 'false'
       startTween(litTw, litTw.v, 0, EXTINGUISH_MS, easeOut)
       if (reducedMq.matches) {
         startTween(wispTw, WISP_ALPHA, 0, WISP_MS, linear)
@@ -327,6 +369,7 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
     relight() {
       if (lit) return
       lit = true
+      stageEl.dataset.lit = 'true'
       clearEffects()
       // live flame grows from the wick with a short overshoot; reduced motion just fades in
       startTween(litTw, litTw.v, 1, RELIGHT_MS, live && !reducedMq.matches ? easeOutBack : easeInOut)
@@ -338,6 +381,9 @@ export function createCandle(frameEl, { flame: flameMode = 'live' } = {}) {
       document.removeEventListener('visibilitychange', onVisibility)
       reducedMq.removeEventListener('change', onReducedChange)
       ember.remove()
+      glow.remove()
+      halo.remove()
+      stageEl.querySelectorAll('.spark').forEach((e) => e.remove())
       canvas.remove()
       wisp.remove()
       if (flameCanvas) flameCanvas.remove()

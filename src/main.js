@@ -21,6 +21,22 @@ let starting = false // true while getUserMedia is pending (permission prompt); 
 let fallbackFrom = null // 'denied' | 'unsupported' after a button-only extinguish; "relight" returns there
 let debug = null // debug panel API, loaded lazily with ?debug=1
 
+// ---- finale timeline, t = 0 at the extinguish call (see setState('out')) ----
+const FINALE_MS = 1800 // headline crossfades to the finale text (from the design brief)
+const DUST_MS = 2200 // golden dust starts 400 ms after the finale text begins (from the design brief)
+let finaleTimer = 0
+let dustTimer = 0
+function cancelFinale() {
+  clearTimeout(finaleTimer)
+  clearTimeout(dustTimer)
+  finaleTimer = dustTimer = 0
+}
+function startFinale() {
+  cancelFinale()
+  finaleTimer = setTimeout(() => screen.setFinale(true), FINALE_MS)
+  dustTimer = setTimeout(() => candle.setDust(true), DUST_MS)
+}
+
 async function requestWakeLock() {
   // Optional. Throws NotAllowedError when the page is hidden or power is low.
   if (!('wakeLock' in navigator)) return null
@@ -53,14 +69,21 @@ function blown() {
 
 function setState(next) {
   if (store.setState(next)) {
-    if (next === 'out') screen.announce('Свеча погасла')
+    if (next === 'out') {
+      screen.announce('Candle blown out')
+      startFinale()
+    }
     screen.focusTap()
   }
 }
 
+// Every way back to a lit candle goes through here, so the pending finale timers die with it.
 function relight() {
+  cancelFinale()
+  screen.setFinale(false)
+  candle.setDust(false)
   candle.relight()
-  screen.announce('Свеча зажжена')
+  screen.announce('Candle lit')
 }
 
 // Must run synchronously from a click so that startMic() keeps the user gesture.
@@ -109,15 +132,17 @@ async function beginListening() {
 }
 
 // Page hidden: release everything, back to 'intro' with the candle lit. No auto-restart.
+// Only while the microphone is open ('listening'); in 'out' (finale) nothing happens on hide.
 function hide() {
   if (!session && store.getState() !== 'listening') return
+  cancelFinale()
   teardown()
   candle.setBlow(0)
   setState('intro')
 }
 
 const screen = mountScreen(document.querySelector('#app'), {
-  hint: inApp ? 'Открой ссылку в Safari или Chrome.' : '',
+  inApp,
   onTap(state) {
     if (starting) return
     if (state === 'intro') {
@@ -135,7 +160,20 @@ const screen = mountScreen(document.querySelector('#app'), {
   },
 })
 // ?flame=photo keeps the old photographed flame; default is the live canvas flame
-const candle = createCandle(screen.frame, { flame: params.get('flame') === 'photo' ? 'photo' : 'live' })
+const candle = createCandle(screen.frame, {
+  flame: params.get('flame') === 'photo' ? 'photo' : 'live',
+  stage: screen.stage,
+})
+screen.onScale(candle.setRenderScale) // canvas sharpness follows the on-screen scale
+
+// bfcache: a restored page keeps its old JS state; start over instead. State lives in memory only.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    cancelFinale()
+    teardown()
+    location.reload()
+  }
+})
 
 // visibilitychange also covers the case "listening" before the loop got its own handler.
 document.addEventListener('visibilitychange', () => {
@@ -153,5 +191,15 @@ if (import.meta.env.DEV) {
 if (debugOn) {
   import('./audio/debug.js').then((m) => {
     debug = m.mountDebug({ standalone: false })
+    // Collapsible, collapsed by default so it never covers the control.
+    const panel = document.querySelector('.dbg')
+    panel.hidden = true
+    const toggle = document.createElement('button')
+    toggle.className = 'dbg-toggle'
+    toggle.textContent = 'debug'
+    toggle.addEventListener('click', () => {
+      panel.hidden = !panel.hidden
+    })
+    document.body.append(toggle)
   })
 }

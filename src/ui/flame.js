@@ -60,17 +60,23 @@ function noise(t, f1, f2, f3, p1, p2, p3) {
 }
 
 export function createFlame(canvas) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2) // cap: more costs fill rate, no visible gain
-  canvas.width = Math.round(FLAME.W * dpr)
-  canvas.height = Math.round(FLAME.H * dpr)
   canvas.style.width = `${FLAME.W}px`
   canvas.style.height = `${FLAME.H}px`
   const ctx = canvas.getContext('2d')
-  return makeRenderer(ctx, dpr)
+  const r = makeRenderer(ctx, 1)
+  // dpr = backing pixels per CSS px of the canvas. The caller passes devicePixelRatio times the
+  // on-screen scale of the layout, capped (more costs fill rate, no visible gain).
+  r.setDpr = (dpr) => {
+    r.dpr(dpr)
+    canvas.width = Math.round(FLAME.W * dpr)
+    canvas.height = Math.round(FLAME.H * dpr)
+  }
+  return r
 }
 
 // Separate from createFlame so tests can draw into any 2D context with their own transform.
-export function makeRenderer(ctx, dpr) {
+export function makeRenderer(ctx, dprInit) {
+  let dpr = dprInit
   // edge colour of the body (measured: band #ffe2c4..#f9e8ca, outer edge orange-peach) and
   // white-hot core colour (measured #fffdfa); layers in between are interpolated once, here
   const edge = 'rgba(255,226,186,0.98)'
@@ -199,5 +205,5 @@ export function makeRenderer(ctx, dpr) {
     ctx.restore()
   }
 
-  return { draw }
+  return { draw, dpr: (v) => { dpr = v } }
 }
